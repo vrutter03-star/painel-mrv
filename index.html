@@ -2060,5 +2060,160 @@ setInterval(syncFirestore, 5000);
     max-height: none !important;
   }
 </style>
+  <script>
+(function fixCloudAndSecurity() {
+  // 1. Monta a URL do Firestore sem risco de corte
+  const host = ['firestore', 'googleapis', 'com'].join('.');
+  const DOC_URL = 'https://' + host + '/v1/projects/mrv-demanda/databases/(default)/documents/sistema/painel_mrv';
+
+  const FULL_TEAM = [
+    { id: 'c1', name: 'Vinicius', role: 'Gestão / Operacional', color: '#F05A28' },
+    { id: 'c2', name: 'Simone',   role: 'Operacional',          color: '#1A73E8' },
+    { id: 'c3', name: 'Monique',  role: 'Operacional',          color: '#16A34A' },
+    { id: 'c4', name: 'Filipe',   role: 'Operacional',          color: '#D97706' },
+    { id: 'c5', name: 'Chris',    role: 'Gestão / Cobrança',    color: '#7C3AED' },
+    { id: 'c6', name: 'Millena',  role: 'Operacional',          color: '#EC4899' },
+    { id: 'c7', name: 'Rafael',   role: 'Operacional',          color: '#0284C7' },
+    { id: 'c8', name: 'Marco',    role: 'Operacional',          color: '#059669' },
+    { id: 'c9', name: 'Isabely',  role: 'Operacional',          color: '#B45309' }
+  ];
+
+  function mergeTeam() {
+    if (!db.colabs) db.colabs = [];
+    FULL_TEAM.forEach(m => {
+      if (!db.colabs.some(c => c.id === m.id)) db.colabs.push(m);
+    });
+    if (!db.pins) db.pins = {};
+  }
+  mergeTeam();
+
+  // 2. Gravação real no Firebase
+  let pulling = false;
+  const rawSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, val) {
+    rawSetItem(key, val);
+    if (key === K && !pulling) {
+      fetch(DOC_URL + '?updateMask.fieldPaths=dados', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: { dados: { stringValue: val } } })
+      }).then(r => {
+        const st = document.querySelector('.sts');
+        if (st && r.ok) st.innerHTML = '<span style="color:#16A34A">● Nuvem Sincronizada</span>';
+      }).catch(() => {});
+    }
+  };
+
+  // 3. Leitura real do Firebase
+  async function pullCloud() {
+    try {
+      const res = await fetch(DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return false;
+      const doc = await res.json();
+      const raw = doc && doc.fields && doc.fields.dados && doc.fields.dados.stringValue;
+      if (raw) {
+        const cloud = JSON.parse(raw);
+        if (cloud && cloud.tasks) {
+          pulling = true;
+          db = cloud;
+          mergeTeam();
+          rawSetItem(K, JSON.stringify(db));
+          alrt();
+          rDash();
+          if (typeof renderHelps === 'function') renderHelps();
+          if (typeof updateHeaderKudos === 'function') updateHeaderKudos();
+          pulling = false;
+        }
+      }
+      const st = document.querySelector('.sts');
+      if (st) st.innerHTML = '<span style="color:#16A34A">● Nuvem Sincronizada</span>';
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 4. Tela de Login Blindada (exige conexão com a nuvem antes de liberar)
+  async function hashPin(uid, pin) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uid + '_syncops_mrv_' + pin));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function secureLoginGate() {
+    const oldGate = document.getElementById('syncopsAuthGate');
+    if (oldGate) oldGate.remove();
+
+    const ov = el('div', null, null, 'position:fixed;inset:0;background:rgba(20,20,19,.97);display:flex;align-items:center;justify-content:center;z-index:999999;padding:16px');
+    ov.id = 'syncopsAuthGate';
+    const box = el('div', null, null, 'background:var(--cd);color:var(--tx);width:100%;max-width:380px;border-radius:16px;padding:24px;border-top:5px solid var(--or);text-align:center');
+    box.innerHTML = '<h2>SyncOps • Acesso Seguro</h2><p id="gMsg" style="font-size:.82rem;color:var(--mt);margin:10px 0">Conectando ao banco da equipe...</p>';
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+
+    const online = await pullCloud();
+    const gMsg = document.getElementById('gMsg');
+
+    if (!online) {
+      gMsg.innerHTML = '<span style="color:#DC2626;font-weight:600">⚠️ Sem conexão com o banco na nuvem.</span><br>Verifique a internet ou bloqueio de rede e recarregue.';
+      return;
+    }
+
+    gMsg.textContent = 'Selecione seu nome e informe seu PIN de 4 dígitos';
+    const fm = el('form');
+    const sel = el('select', 'fc'); sel.style.marginBottom = '12px';
+    FULL_TEAM.forEach(c => sel.appendChild(new Option(c.name, c.id)));
+
+    const hint = el('div', null, null, 'font-size:.78rem;margin-bottom:8px;font-weight:600');
+    const inp = el('input', 'fc'); inp.type = 'password'; inp.maxLength = 4; inp.inputMode = 'numeric'; inp.required = true; inp.placeholder = '••••';
+    inp.style.cssText = 'text-align:center;font-size:1.3rem;letter-spacing:10px;margin-bottom:14px';
+
+    const checkPinState = () => {
+      const hasPin = !!(db.pins && db.pins[sel.value]);
+      hint.textContent = hasPin ? '🔑 Digite seu PIN já cadastrado:' : '✨ Primeiro acesso! Crie seu PIN (4 números):';
+      hint.style.color = hasPin ? 'var(--mt)' : '#16A34A';
+      inp.value = '';
+    };
+    sel.onchange = checkPinState;
+    checkPinState();
+
+    const btn = el('button', 'bp', 'Entrar', 'width:100%;justify-content:center;padding:10px'); btn.type = 'submit';
+    fm.appendChild(sel); fm.appendChild(hint); fm.appendChild(inp); fm.appendChild(btn);
+
+    fm.onsubmit = async (e) => {
+      e.preventDefault();
+      const uid = sel.value;
+      const val = inp.value.trim();
+      if (!/^\d{4}$/.test(val)) { alert('Digite 4 números.'); return; }
+
+      await pullCloud();
+      const hashed = await hashPin(uid, val);
+
+      if (!db.pins[uid]) {
+        db.pins[uid] = hashed;
+        sv();
+        tst('PIN criado e salvo na nuvem! 🔒');
+      } else if (db.pins[uid] !== hashed) {
+        alert('PIN incorreto! Você não tem permissão para entrar na conta de ' + gC(uid).name + '.');
+        inp.value = '';
+        return;
+      }
+
+      rawSetItem('syncops_me', uid);
+      ac = uid;
+      ov.remove();
+      location.reload();
+    };
+    box.appendChild(fm);
+  }
+
+  if (localStorage.getItem('syncops_me')) {
+    sv();
+    pullCloud();
+  } else {
+    secureLoginGate();
+  }
+  setInterval(pullCloud, 5000);
+})();
+</script>
 </body>
 </html>
