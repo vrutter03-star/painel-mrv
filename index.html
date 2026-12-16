@@ -1558,5 +1558,150 @@ setInterval(syncFirestore, 5000);
   };
 })();
 </script>
+  <script>
+(function initBulletproofAuth() {
+  // Função que embaralha o PIN usando SHA-256 nativo do navegador
+  async function hashPin(uid, pin) {
+    const msgUint8 = new TextEncoder().encode(uid + '_syncops_mrv_' + pin);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Remove qualquer seletor solto que ainda exista
+  const oldSel = document.getElementById('meSel');
+  if (oldSel && oldSel.parentNode) oldSel.parentNode.remove();
+
+  // Crachá fixo no topo com botão Sair
+  function renderLockedBadge() {
+    const topRight = document.querySelector('.top > div:last-child');
+    const meId = localStorage.getItem('syncops_me');
+    if (!topRight || !meId) return;
+    let badge = document.getElementById('secureUserBadge');
+    if (!badge) {
+      badge = el('div', null, null, 'display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);padding:4px 12px;border-radius:20px;font-size:.78rem;color:#FFF');
+      badge.id = 'secureUserBadge';
+      topRight.insertBefore(badge, topRight.firstChild);
+    }
+    const me = gC(meId);
+    badge.innerHTML = '<span>🔒 <b>' + me.name + '</b></span>';
+    const outBtn = el('button', null, 'Sair', 'color:#FFB49A;font-size:.72rem;font-weight:700;margin-left:4px;text-decoration:underline');
+    outBtn.onclick = () => {
+      localStorage.removeItem('syncops_me');
+      location.reload();
+    };
+    badge.appendChild(outBtn);
+  }
+
+  // Tela de Login Blindada (espera o Firestore responder antes de liberar)
+  async function openSecureGate() {
+    if (document.getElementById('syncopsAuthGate')) return;
+
+    const ov = el('div', null, null,
+      'position:fixed;inset:0;background:rgba(24,24,23,.96);backdrop-filter:blur(8px);' +
+      'display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px'
+    );
+    ov.id = 'syncopsAuthGate';
+
+    const box = el('div', null, null,
+      'background:var(--cd);color:var(--tx);width:100%;max-width:380px;border-radius:16px;' +
+      'padding:24px;box-shadow:0 14px 36px rgba(0,0,0,.45);border-top:5px solid var(--or);text-align:center'
+    );
+    box.innerHTML =
+      '<h2 style="font-size:1.25rem;margin-bottom:4px">SyncOps • Acesso Seguro</h2>' +
+      '<p id="authLoadMsg" style="font-size:.8rem;color:var(--mt);margin-bottom:16px">Sincronizando credenciais da equipe...</p>';
+
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+
+    // Puxa os PINs atualizados direto do Firestore antes de deixar alguém criar ou digitar senha
+    if (typeof syncFirestore === 'function') {
+      try { await syncFirestore(); } catch (e) {}
+    }
+    if (!db.pins) db.pins = {};
+
+    const loadMsg = document.getElementById('authLoadMsg');
+    if (loadMsg) loadMsg.textContent = 'Selecione seu perfil e digite seu PIN pessoal';
+
+    const fm = el('form');
+    const sel = el('select', 'fc');
+    sel.style.marginBottom = '12px';
+    db.colabs.forEach(c => sel.appendChild(new Option(c.name, c.id)));
+
+    const hint = el('div', null, null, 'font-size:.76rem;margin-bottom:8px;font-weight:600');
+    const pinInp = el('input', 'fc');
+    pinInp.type = 'password';
+    pinInp.maxLength = 4;
+    pinInp.inputMode = 'numeric';
+    pinInp.required = true;
+    pinInp.placeholder = '••••';
+    pinInp.style.cssText = 'text-align:center;font-size:1.3rem;letter-spacing:10px;margin-bottom:14px';
+
+    const updateHint = () => {
+      const hasPin = !!db.pins[sel.value];
+      hint.textContent = hasPin ? '🔑 Digite seu PIN de 4 números:' : '✨ Primeiro acesso! Crie seu PIN pessoal (4 números):';
+      hint.style.color = hasPin ? 'var(--mt)' : '#16A34A';
+      pinInp.value = '';
+      pinInp.focus();
+    };
+    sel.onchange = updateHint;
+    updateHint();
+
+    const btn = el('button', 'bp', 'Acessar SyncOps', 'width:100%;justify-content:center;padding:10px;font-size:.9rem');
+    btn.type = 'submit';
+
+    fm.appendChild(sel);
+    fm.appendChild(hint);
+    fm.appendChild(pinInp);
+    fm.appendChild(btn);
+
+    fm.onsubmit = async (e) => {
+      e.preventDefault();
+      const uid = sel.value;
+      const val = pinInp.value.trim();
+      if (!/^\d{4}$/.test(val)) {
+        alert('Digite exatamente 4 números.');
+        return;
+      }
+
+      // Garante leitura fresca antes de gravar um novo PIN para não sobrescrever ninguém
+      if (typeof syncFirestore === 'function') {
+        try { await syncFirestore(); } catch (err) {}
+      }
+      if (!db.pins) db.pins = {};
+
+      const hashed = await hashPin(uid, val);
+
+      if (!db.pins[uid]) {
+        db.pins[uid] = hashed;
+        sv();
+        tst('PIN pessoal criado com segurança! 🔒');
+      } else if (db.pins[uid] !== hashed) {
+        alert('PIN incorreto para ' + gC(uid).name + '!');
+        pinInp.value = '';
+        pinInp.focus();
+        return;
+      }
+
+      localStorage.setItem('syncops_me', uid);
+      ac = uid;
+      ov.remove();
+      renderLockedBadge();
+      if (typeof updateHeaderKudos === 'function') updateHeaderKudos();
+      if (typeof renderHelps === 'function') renderHelps();
+      rDash();
+    };
+
+    box.appendChild(fm);
+  }
+
+  const loggedId = localStorage.getItem('syncops_me');
+  if (!loggedId || !db.colabs.some(c => c.id === loggedId)) {
+    openSecureGate();
+  } else {
+    ac = loggedId;
+    renderLockedBadge();
+  }
+})();
+</script>
 </body>
 </html>
