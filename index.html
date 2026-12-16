@@ -2015,5 +2015,31 @@ setInterval(syncFirestore, 5000);
   if (document.getElementById('sec-colaboradores')?.classList.contains('act')) rCol();
 })();
 </script>
+  <script>
+(function fixChartCardHeight() {
+  function adjustChartBox() {
+    const canvas = document.getElementById('cCol') || document.querySelector('#sec-dashboard canvas');
+    if (!canvas) return;
+    const card = canvas.closest('.box, .ccd, div');
+    if (card) {
+      card.style.height = 'auto';
+      card.style.minHeight = (db.colabs.length * 46 + 90) + 'px';
+      card.style.overflow = 'visible';
+    }
+    if (canvas.parentElement) {
+      canvas.parentElement.style.height = (db.colabs.length * 44 + 40) + 'px';
+    }
+  }
+
+  adjustChartBox();
+  if (typeof rDash === 'function') {
+    const origRDash = rDash;
+    rDash = function() {
+      origRDash.apply(this, arguments);
+      adjustChartBox();
+    };
+  }
+})();
+</script>
 </body>
 </html>
