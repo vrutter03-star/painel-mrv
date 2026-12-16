@@ -1314,5 +1314,249 @@ setInterval(syncFirestore, 5000);
   rDash();
 })();
 </script>
+  <script>
+(function fixCommentsOnly() {
+  const getMe = () => localStorage.getItem('syncops_me') || db.colabs[0].id;
+
+  // Garante que a sincronização atualize os avisos do topo também
+  if (typeof syncFirestore === 'function') {
+    const origSync = syncFirestore;
+    syncFirestore = async function() {
+      await origSync();
+      if (typeof renderHelps === 'function') renderHelps();
+    };
+  }
+
+  // Substitui o modal de Detalhes (👁️) com suporte completo a comentários
+  window.openDet = function(id) {
+    const t = db.tasks.find(x => x.id === id);
+    if (!t) return;
+    if (!t.comments) t.comments = [];
+
+    mD.innerHTML = '';
+    const bx = el('div', 'mbx');
+    const hd = el('div', 'mhd');
+    hd.appendChild(el('h2', null, 'Detalhes & Comentários', 'font-size:1.1rem'));
+    const cl = el('button', null, '✕');
+    cl.type = 'button';
+    cl.onclick = () => mD.classList.remove('open');
+    hd.appendChild(cl);
+    bx.appendChild(hd);
+
+    bx.appendChild(el('h3', null, t.title, 'margin-bottom:6px'));
+    bx.appendChild(el('p', null, 'Responsável: ' + gC(t.assigneeId).name + ' | Prazo: ' + fB(t.endDate), 'font-size:.82rem;color:var(--mt);margin-bottom:8px'));
+    bx.appendChild(el('p', null, t.description || 'Sem descrição.', 'font-size:.84rem;background:var(--bg);padding:10px;border-radius:8px;margin-bottom:14px'));
+
+    const titleCom = el('h4', null, '💬 Comentários da Equipe (' + t.comments.length + ')', 'font-size:.88rem;margin-bottom:8px;color:var(--or)');
+    bx.appendChild(titleCom);
+
+    const cList = el('div', null, null, 'max-height:180px;overflow-y:auto;margin-bottom:10px;display:flex;flex-direction:column;gap:6px');
+    const drawComments = () => {
+      titleCom.textContent = '💬 Comentários da Equipe (' + t.comments.length + ')';
+      cList.innerHTML = t.comments.length ? '' : '<span style="font-size:.8rem;color:var(--mt)">Nenhum comentário ainda. Seja o primeiro!</span>';
+      t.comments.forEach(cm => {
+        const a = gC(cm.authorId);
+        const item = el('div', null, null, 'background:var(--bg);padding:8px 10px;border-radius:8px;font-size:.8rem;border-left:3px solid ' + a.color);
+        item.innerHTML =
+          '<div style="display:flex;justify-content:space-between;margin-bottom:2px">' +
+            '<b style="color:' + a.color + '">' + a.name + '</b>' +
+            '<span style="font-size:.7rem;color:var(--mt)">' + cm.at + '</span>' +
+          '</div>' +
+          '<div>' + cm.text + '</div>';
+        cList.appendChild(item);
+      });
+      cList.scrollTop = cList.scrollHeight;
+    };
+    drawComments();
+    bx.appendChild(cList);
+
+    const fm = el('form', null, null, 'display:flex;gap:6px');
+    const inp = el('input', 'fc');
+    inp.type = 'text';
+    inp.placeholder = 'Escreva um comentário e aperte Enter...';
+    const btn = el('button', 'bp', 'Enviar');
+    btn.type = 'submit';
+
+    fm.onsubmit = (e) => {
+      e.preventDefault();
+      const txt = inp.value.trim();
+      if (!txt) return;
+      t.comments.push({
+        authorId: getMe(),
+        text: txt,
+        at: new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      });
+      if (!db.logs) db.logs = [];
+      db.logs.unshift({
+        who: gC(getMe()).name,
+        color: gC(getMe()).color,
+        text: 'comentou em "' + t.title + '"',
+        at: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      });
+      inp.value = '';
+      sv();
+      drawComments();
+      tst('Comentário salvo!');
+    };
+
+    fm.appendChild(inp);
+    fm.appendChild(btn);
+    bx.appendChild(fm);
+    mD.appendChild(bx);
+    mD.classList.add('open');
+    setTimeout(() => inp.focus(), 100);
+  };
+})();
+</script>
+  <script>
+(function initInteractiveChecklist() {
+  const getMe = () => localStorage.getItem('syncops_me') || db.colabs[0].id;
+
+  // Sobrescreve o modal de Detalhes (👁️) unindo Checklist Interativo + Comentários
+  window.openDet = function(id) {
+    const t = db.tasks.find(x => x.id === id);
+    if (!t) return;
+    if (!t.checklist) t.checklist = [];
+    if (!t.comments) t.comments = [];
+
+    mD.innerHTML = '';
+    const bx = el('div', 'mbx');
+    const hd = el('div', 'mhd');
+    hd.appendChild(el('h2', null, 'Detalhes, Checklist & Comentários', 'font-size:1.05rem'));
+    const cl = el('button', null, '✕');
+    cl.type = 'button';
+    cl.onclick = () => mD.classList.remove('open');
+    hd.appendChild(cl);
+    bx.appendChild(hd);
+
+    bx.appendChild(el('h3', null, t.title, 'margin-bottom:4px'));
+    bx.appendChild(el('p', null, 'Responsável: ' + gC(t.assigneeId).name + ' | Prazo: ' + fB(t.endDate), 'font-size:.8rem;color:var(--mt);margin-bottom:8px'));
+    if (t.description) {
+      bx.appendChild(el('p', null, t.description, 'font-size:.82rem;background:var(--bg);padding:8px 10px;border-radius:8px;margin-bottom:12px'));
+    }
+
+    // --- SEÇÃO 1: CHECKLIST INTERATIVO ---
+    const ckHead = el('div', null, null, 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px');
+    const ckTitle = el('h4', null, '☑️ Checklist da Atividade', 'font-size:.88rem;color:var(--or)');
+    const ckPct = el('span', 'bdg bpr', '0%');
+    ckHead.appendChild(ckTitle);
+    ckHead.appendChild(ckPct);
+    bx.appendChild(ckHead);
+
+    const ckBarBg = el('div', null, null, 'background:var(--bg);height:7px;border-radius:4px;overflow:hidden;margin-bottom:8px');
+    const ckBarFill = el('div', null, null, 'background:#16A34A;height:100%;width:0%;transition:.3s');
+    ckBarBg.appendChild(ckBarFill);
+    bx.appendChild(ckBarBg);
+
+    const ckList = el('div', null, null, 'max-height:140px;overflow-y:auto;margin-bottom:8px;display:flex;flex-direction:column;gap:5px');
+
+    const drawChecklist = () => {
+      const tot = t.checklist.length;
+      const done = t.checklist.filter(i => i.done).length;
+      const pct = tot ? Math.round((done / tot) * 100) : 0;
+      ckPct.textContent = done + '/' + tot + ' (' + pct + '%)';
+      ckBarFill.style.width = pct + '%';
+
+      ckList.innerHTML = tot ? '' : '<span style="font-size:.78rem;color:var(--mt)">Nenhum item no checklist. Adicione etapas abaixo!</span>';
+      t.checklist.forEach((item, idx) => {
+        const row = el('div', null, null, 'display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:6px 10px;border-radius:7px;font-size:.82rem');
+        const lbl = el('label', null, null, 'display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;' + (item.done ? 'text-decoration:line-through;color:var(--mt)' : ''));
+        const cb = el('input');
+        cb.type = 'checkbox';
+        cb.checked = !!item.done;
+        cb.onchange = () => {
+          item.done = cb.checked;
+          sv();
+          drawChecklist();
+          rDash();
+          if (document.getElementById('sec-colaboradores').classList.contains('act')) rCol();
+        };
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(item.text));
+
+        const del = el('button', null, '×', 'color:#DC2626;font-weight:700;font-size:1rem;padding:0 4px');
+        del.type = 'button';
+        del.title = 'Remover item';
+        del.onclick = () => {
+          t.checklist.splice(idx, 1);
+          sv();
+          drawChecklist();
+          rDash();
+        };
+
+        row.appendChild(lbl);
+        row.appendChild(del);
+        ckList.appendChild(row);
+      });
+    };
+    drawChecklist();
+    bx.appendChild(ckList);
+
+    // Formulário para adicionar novo item ao checklist
+    const ckForm = el('form', null, null, 'display:flex;gap:6px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--bd)');
+    const ckInp = el('input', 'fc');
+    ckInp.placeholder = '+ Adicionar nova etapa ao checklist...';
+    const ckAdd = el('button', 'bs', 'Adicionar');
+    ckAdd.type = 'submit';
+    ckForm.onsubmit = (e) => {
+      e.preventDefault();
+      if (!ckInp.value.trim()) return;
+      t.checklist.push({ text: ckInp.value.trim(), done: false });
+      ckInp.value = '';
+      sv();
+      drawChecklist();
+      rDash();
+      tst('Etapa adicionada ao checklist!');
+    };
+    ckForm.appendChild(ckInp);
+    ckForm.appendChild(ckAdd);
+    bx.appendChild(ckForm);
+
+    // --- SEÇÃO 2: COMENTÁRIOS DA EQUIPE ---
+    const titleCom = el('h4', null, '💬 Comentários (' + t.comments.length + ')', 'font-size:.86rem;margin-bottom:6px;color:var(--or)');
+    bx.appendChild(titleCom);
+
+    const cList = el('div', null, null, 'max-height:120px;overflow-y:auto;margin-bottom:8px;display:flex;flex-direction:column;gap:5px');
+    const drawComments = () => {
+      titleCom.textContent = '💬 Comentários (' + t.comments.length + ')';
+      cList.innerHTML = t.comments.length ? '' : '<span style="font-size:.78rem;color:var(--mt)">Nenhum comentário ainda.</span>';
+      t.comments.forEach(cm => {
+        const a = gC(cm.authorId);
+        const item = el('div', null, null, 'background:var(--bg);padding:6px 10px;border-radius:7px;font-size:.78rem;border-left:3px solid ' + a.color);
+        item.innerHTML = '<div style="display:flex;justify-content:space-between"><b>' + a.name + '</b><span style="font-size:.68rem;color:var(--mt)">' + cm.at + '</span></div><div>' + cm.text + '</div>';
+        cList.appendChild(item);
+      });
+      cList.scrollTop = cList.scrollHeight;
+    };
+    drawComments();
+    bx.appendChild(cList);
+
+    const fm = el('form', null, null, 'display:flex;gap:6px');
+    const inp = el('input', 'fc');
+    inp.placeholder = 'Escreva um comentário...';
+    const btn = el('button', 'bp', 'Enviar');
+    btn.type = 'submit';
+    fm.onsubmit = (e) => {
+      e.preventDefault();
+      if (!inp.value.trim()) return;
+      t.comments.push({
+        authorId: getMe(),
+        text: inp.value.trim(),
+        at: new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      });
+      inp.value = '';
+      sv();
+      drawComments();
+      tst('Comentário salvo!');
+    };
+    fm.appendChild(inp);
+    fm.appendChild(btn);
+    bx.appendChild(fm);
+
+    mD.appendChild(bx);
+    mD.classList.add('open');
+  };
+})();
+</script>
 </body>
 </html>
