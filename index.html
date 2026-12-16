@@ -2215,5 +2215,76 @@ setInterval(syncFirestore, 5000);
   setInterval(pullCloud, 5000);
 })();
 </script>
+  <style>
+  /* Faz o card do gráfico de pizza centralizar e ampliar o círculo para preencher o espaço */
+  #sec-dashboard .cgrd > div:nth-child(2),
+  #sec-dashboard .ccd:nth-child(2) {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+  #sec-dashboard .cgrd > div:nth-child(2) > div:last-child,
+  #sec-dashboard .ccd:nth-child(2) > div:last-child {
+    flex: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transform: scale(1.28);
+    transform-origin: center center;
+  }
+</style>
+
+<script>
+(function fixCloudIndicatorAndSync() {
+  const host = ['firestore', 'googleapis', 'com'].join('.');
+  const DOC_URL = 'https://' + host + '/v1/projects/mrv-demanda/databases/(default)/documents/sistema/painel_mrv';
+
+  // Localiza o texto "Offline • LocalStorage" no rodapé do menu esquerdo independentemente da classe
+  function setCloudBadge(ok, msg) {
+    document.querySelectorAll('aside div, aside span, .sb div, .sb span').forEach(el => {
+      if (el.children.length === 0 && (el.textContent.includes('LocalStorage') || el.textContent.includes('Nuvem'))) {
+        el.innerHTML = ok
+          ? '<span style="color:#22C55E;font-weight:700">☁️ Nuvem Sincronizada</span>'
+          : '<span style="color:#F59E0B;font-weight:600">⚠️ ' + msg + '</span>';
+      }
+    });
+  }
+
+  // Testa e força a sincronização imediata com o Firebase
+  async function verifyAndSyncCloud() {
+    try {
+      const res = await fetch(DOC_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (res.ok) {
+        const doc = await res.json();
+        const raw = doc && doc.fields && doc.fields.dados && doc.fields.dados.stringValue;
+        if (raw) {
+          const cloud = JSON.parse(raw);
+          if (cloud && cloud.tasks && JSON.stringify(db) !== raw) {
+            db = cloud;
+            localStorage.setItem(K, raw);
+            alrt();
+            rDash();
+          }
+        } else {
+          // Se o documento estava vazio, sobe os dados locais agora
+          await fetch(DOC_URL + '?updateMask.fieldPaths=dados', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields: { dados: { stringValue: JSON.stringify(db) } } })
+          });
+        }
+        setCloudBadge(true);
+      } else {
+        setCloudBadge(false, 'Erro Nuvem (' + res.status + ')');
+      }
+    } catch (e) {
+      setCloudBadge(false, 'Bloqueado na rede');
+    }
+  }
+
+  verifyAndSyncCloud();
+  setInterval(verifyAndSyncCloud, 5000);
+})();
+</script>
 </body>
 </html>
