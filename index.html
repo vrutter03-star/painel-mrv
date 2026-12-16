@@ -2402,5 +2402,201 @@ document.addEventListener('pointermove', (e) => {
   card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
 }, { passive: true });
 </script>
+  <style>
+  /* 1. Ambiente colorido vibrante atrás do vidro (essencial para a refração aparecer) */
+  body {
+    background-color: #0b0f19 !important;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(240, 90, 40, 0.42) 0%, transparent 42%),
+      radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.38) 0%, transparent 45%),
+      radial-gradient(circle at 55% 75%, rgba(168, 85, 247, 0.35) 0%, transparent 48%),
+      radial-gradient(circle at 12% 85%, rgba(34, 197, 94, 0.28) 0%, transparent 42%) !important;
+    background-attachment: fixed !important;
+  }
+
+  /* 2. Camadas de Vidro Líquido (Transparência real + Desfoque intenso + Saturação + Brilho de Cristal) */
+  .box, .ccd, .tcd, .mbx, .kcd, .fbar {
+    position: relative !important;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+    backdrop-filter: blur(28px) saturate(210%) contrast(110%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(210%) contrast(110%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.26) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.48) !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.36) !important;
+    box-shadow:
+      0 18px 40px -10px rgba(0, 0, 0, 0.45),
+      inset 0 1px 1px rgba(255, 255, 255, 0.35),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.25) !important;
+    border-radius: 22px !important;
+    color: #F8FAFC !important;
+  }
+
+  /* 3. Barra Superior e Menu Lateral como Ilhas Flutuantes de Vidro */
+  .top {
+    margin: 10px 14px 0 14px !important;
+    border-radius: 20px !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
+    backdrop-filter: blur(32px) saturate(220%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(220%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.5) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  }
+
+  .sb, aside {
+    margin: 12px 0 12px 14px !important;
+    border-radius: 22px !important;
+    height: calc(100vh - 96px) !important;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 100%) !important;
+    backdrop-filter: blur(30px) saturate(210%) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(210%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.45) !important;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
+  }
+
+  /* 4. Controles, Inputs, Abas e Ícones Translúcidos */
+  .fc, select, input, .bs, .ni {
+    background: rgba(255, 255, 255, 0.09) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    color: #FFF !important;
+    border-radius: 14px !important;
+  }
+  select option { background: #161b26 !important; color: #FFF !important; }
+
+  .ni.act {
+    background: linear-gradient(135deg, rgba(240, 90, 40, 0.85), rgba(255, 130, 80, 0.65)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.55) !important;
+    box-shadow: 0 8px 20px rgba(240, 90, 40, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6) !important;
+  }
+
+  /* Caixinhas de ícones nos KPIs como gotas de cristal */
+  .kic {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.4) !important;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 6px 14px rgba(0, 0, 0, 0.2) !important;
+    border-radius: 14px !important;
+  }
+
+  /* Textos internos legíveis sobre o vidro */
+  .kcd h3, .ccd h3, .tcd h3, .shd h1, td, th { color: #F8FAFC !important; }
+  .kcd span, .shd p, label, .mt { color: rgba(248, 250, 252, 0.72) !important; }
+  tr:hover td { background: rgba(255, 255, 255, 0.08) !important; }
+</style>
+<style>
+  /* 1. Variáveis Adaptativas (Modo Claro por padrão, Modo Escuro quando body.dark estiver ativo) */
+  :root {
+    --lg-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.42) 100%);
+    --lg-bar: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.55) 100%);
+    --lg-top: rgba(28, 28, 27, 0.84);
+    --lg-border: rgba(255, 255, 255, 0.85);
+    --lg-border-sub: rgba(15, 23, 42, 0.08);
+    --lg-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.09), inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+    --lg-input: rgba(255, 255, 255, 0.65);
+    --lg-text: #1E293B;
+    --lg-muted: #64748B;
+  }
+
+  body.dark {
+    --lg-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 100%);
+    --lg-bar: linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
+    --lg-top: rgba(18, 22, 33, 0.78);
+    --lg-border: rgba(255, 255, 255, 0.32);
+    --lg-border-sub: rgba(255, 255, 255, 0.14);
+    --lg-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    --lg-input: rgba(255, 255, 255, 0.08);
+    --lg-text: #F8FAFC;
+    --lg-muted: rgba(248, 250, 252, 0.70);
+  }
+
+  /* 2. Fundo Ambiente Suave (Claro e Escuro) quando não houver foto personalizada */
+  body:not([style*="url"]) {
+    background-color: #EEF2F6 !important;
+    background-image:
+      radial-gradient(circle at 12% 15%, rgba(240, 90, 40, 0.18) 0%, transparent 45%),
+      radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.22) 0%, transparent 48%),
+      radial-gradient(circle at 50% 85%, rgba(168, 85, 247, 0.15) 0%, transparent 50%) !important;
+    background-attachment: fixed !important;
+  }
+
+  body.dark:not([style*="url"]) {
+    background-color: #0B0F19 !important;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(240, 90, 40, 0.38) 0%, transparent 42%),
+      radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.34) 0%, transparent 45%),
+      radial-gradient(circle at 55% 75%, rgba(168, 85, 247, 0.30) 0%, transparent 48%) !important;
+  }
+
+  /* 3. Cartões, Widgets, Filtros e Modais em Liquid Glass */
+  .box, .ccd, .tcd, .mbx, .kcd, .fbar {
+    background: var(--lg-glass) !important;
+    backdrop-filter: blur(24px) saturate(190%) contrast(105%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%) contrast(105%) !important;
+    border: 1px solid var(--lg-border-sub) !important;
+    border-top: 1px solid var(--lg-border) !important;
+    border-left: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+    border-radius: 20px !important;
+    color: var(--lg-text) !important;
+  }
+
+  /* 4. Barra Superior e Menu Lateral alinhados (sem cortar no topo) */
+  .top {
+    margin: 0 !important;
+    border-radius: 0 0 18px 18px !important;
+    background: var(--lg-top) !important;
+    backdrop-filter: blur(28px) saturate(200%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15) !important;
+  }
+
+  .sb, aside {
+    margin: 10px 0 10px 10px !important;
+    border-radius: 20px !important;
+    background: var(--lg-bar) !important;
+    backdrop-filter: blur(26px) saturate(195%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(195%) !important;
+    border: 1px solid var(--lg-border-sub) !important;
+    border-top: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+  }
+
+  /* 5. Controles, Inputs e Abas Translúcidas */
+  .fc, select, input, .bs, .ni {
+    background: var(--lg-input) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: 1px solid var(--lg-border-sub) !important;
+    border-top: 1px solid var(--lg-border) !important;
+    color: var(--lg-text) !important;
+    border-radius: 13px !important;
+  }
+
+  body.dark select option { background: #161B26 !important; color: #FFF !important; }
+  body:not(.dark) select option { background: #FFF !important; color: #1E293B !important; }
+
+  .ni.act {
+    background: linear-gradient(135deg, var(--or), rgba(240, 90, 40, 0.78)) !important;
+    color: #FFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    box-shadow: 0 6px 18px rgba(240, 90, 40, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6) !important;
+  }
+
+  .kic {
+    background: var(--lg-input) !important;
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 4px 10px rgba(0, 0, 0, 0.06) !important;
+    border-radius: 14px !important;
+  }
+
+  /* 6. Legibilidade garantida nos dois modos */
+  .kcd h3, .ccd h3, .tcd h3, .shd h1, td, th { color: var(--lg-text) !important; }
+  .kcd span, .shd p, label, .mt { color: var(--lg-muted) !important; }
+  body.dark tr:hover td { background: rgba(255, 255, 255, 0.06) !important; }
+  body:not(.dark) tr:hover td { background: rgba(15, 23, 42, 0.04) !important; }
+</style>
 </body>
 </html>
