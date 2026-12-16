@@ -1970,109 +1970,25 @@ setInterval(syncFirestore, 5000);
   rDash();
 })();
 </script>
-  <script>
-(function initWeekAndSound() {
-  const getMe = () => localStorage.getItem('syncops_me');
-
-  // 1. Notificação Sonora Suave + Badge na Aba quando chega Pedido de Apoio
-  let lastHelpCount = -1;
-  function checkNewAlerts() {
-    const me = getMe();
-    if (!me || !db.helps) return;
-    const myPending = db.helps.filter(h => h.toId === me && !h.done).length;
-
-    if (lastHelpCount !== -1 && myPending > lastHelpCount) {
-      document.title = '(' + myPending + ') SyncOps - Pedido de Apoio!';
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.18);
-      } catch (e) {}
-    } else if (myPending === 0) {
-      document.title = 'SyncOps';
-    }
-    lastHelpCount = myPending;
+<script>
+(function hideChrisRanking() {
+  if (!db.dark) {
+    document.body.classList.remove('dark');
+    document.documentElement.style.removeProperty('--cd');
+    document.documentElement.style.removeProperty('--tx');
+    document.documentElement.style.removeProperty('--bg');
   }
-
-  window.addEventListener('focus', () => {
-    const me = getMe();
-    const myPending = (db.helps || []).filter(h => h.toId === me && !h.done).length;
-    document.title = myPending > 0 ? '(' + myPending + ') SyncOps' : 'SyncOps';
-  });
-
-  if (typeof syncFirestore === 'function') {
-    const origSync = syncFirestore;
-    syncFirestore = async function() {
-      await origSync();
-      checkNewAlerts();
-    };
-  }
-
-  // 2. Modo "Minha Semana" (filtra tarefas do usuário logado que vencem nesta semana)
-  let onlyMyWeek = false;
-  function getWeekRange() {
-    const now = new Date();
-    const day = now.getDay() || 7;
-    const mon = new Date(now);
-    mon.setDate(now.getDate() - day + 1);
-    const sun = new Date(mon);
-    sun.setDate(mon.getDate() + 6);
-    return {
-      start: mon.toISOString().split('T')[0],
-      end: sun.toISOString().split('T')[0]
-    };
-  }
-
-  const origFlt = flt;
-  flt = function() {
-    let list = origFlt();
-    if (onlyMyWeek) {
-      const me = getMe();
-      const wk = getWeekRange();
-      list = list.filter(t => t.assigneeId === me && t.endDate >= wk.start && t.endDate <= wk.end);
-    }
-    return list;
-  };
-
-  const fBar = document.querySelector('#sec-dashboard .fbar');
-  if (fBar && !document.getElementById('btnMyWeek')) {
-    const btn = el('button', 'bs', '🎯 Minha Semana', 'font-size:.78rem;padding:6px 11px;font-weight:600');
-    btn.id = 'btnMyWeek';
-    btn.onclick = () => {
-      onlyMyWeek = !onlyMyWeek;
-      btn.style.background = onlyMyWeek ? 'var(--or)' : '';
-      btn.style.color = onlyMyWeek ? '#FFF' : '';
-      btn.style.borderColor = onlyMyWeek ? 'var(--or)' : '';
-      rDash();
-      tst(onlyMyWeek ? 'Exibindo apenas suas entregas desta semana!' : 'Filtro "Minha Semana" desativado.');
-    };
-    fBar.appendChild(btn);
-  }
-
-  checkNewAlerts();
-})();
-</script>
-  <script>
-(function fixMedalsSafe() {
-  rCol = (function(orig) {
-    return function() {
-      orig();
-      document.querySelectorAll('#sec-colaboradores div, #sec-colaboradores span, #sec-colaboradores h3').forEach(el => {
-        if (el.children.length === 0 && el.textContent.includes('undefined #')) {
-          el.textContent = el.textContent
-            .replace('undefined #4', '🎖️ #4')
-            .replace('undefined #5', '🎖️ #5');
+  if (typeof rCol === 'function') {
+    const origRCol = rCol;
+    rCol = function() {
+      origRCol();
+      document.querySelectorAll('#sec-colaboradores > div, #cGrd > div, .cgrid > div').forEach(card => {
+        if (card.textContent.includes('Chris') && card.textContent.includes('#')) {
+          card.style.display = 'none';
         }
       });
     };
-  })(rCol);
+  }
 })();
 </script>
 </body>
