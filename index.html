@@ -1021,5 +1021,298 @@ setInterval(syncFirestore, 5000);
   rDash();
 })();
 </script>
+  <script>
+(function initHelpRequests() {
+  if (!db.helps) db.helps = [];
+  const getMe = () => localStorage.getItem('syncops_me') || db.colabs[0].id;
+
+  // 1. Cria a área discreta de avisos direcionados no topo do painel
+  const mainEl = document.querySelector('.main');
+  let helpBar = document.getElementById('helpBar');
+  if (mainEl && !helpBar) {
+    helpBar = el('div');
+    helpBar.id = 'helpBar';
+    mainEl.insertBefore(helpBar, mainEl.children[1]);
+  }
+
+  // 2. Renderiza os pedidos de apoio destinados a quem está usando o site
+  window.renderHelps = function() {
+    if (!helpBar) return;
+    if (!db.helps) db.helps = [];
+    const me = getMe();
+    const myHelps = db.helps.filter(h => h.toId === me && !h.done);
+    helpBar.innerHTML = '';
+
+    myHelps.forEach(h => {
+      const fromCol = gC(h.fromId);
+      const card = el('div', null, null,
+        'background:var(--cd);border:1px solid var(--bd);border-left:5px solid #1A73E8;' +
+        'border-radius:10px;padding:11px 15px;margin-bottom:12px;display:flex;' +
+        'justify-content:space-between;align-items:center;gap:12px;box-shadow:0 2px 6px rgba(0,0,0,.05)'
+      );
+      const left = el('div', null, null, 'font-size:.84rem');
+      left.innerHTML =
+        '<span style="background:#DBEAFE;color:#1A73E8;padding:2px 8px;border-radius:12px;font-weight:600;font-size:.72rem;margin-right:8px">🤝 Pedido de Apoio</span>' +
+        '<b style="color:' + fromCol.color + '">' + fromCol.name + '</b> pediu sua ajuda' +
+        (h.taskTitle ? ' na tarefa <b>"' + h.taskTitle + '"</b>' : '') +
+        (h.msg ? ': <span style="color:var(--mt)">"' + h.msg + '"</span>' : '.');
+
+      const okBtn = el('button', 'bs', '✔ Concluir apoio', 'font-size:.76rem;padding:5px 10px;white-space:nowrap');
+      okBtn.onclick = () => {
+        h.done = true;
+        sv();
+        renderHelps();
+        tst('Pedido de apoio marcado como resolvido!');
+      };
+
+      card.appendChild(left);
+      card.appendChild(okBtn);
+      helpBar.appendChild(card);
+    });
+  };
+
+  // 3. Abre o modal para escolher de quem pedir ajuda
+  window.openHelpModal = function(taskId = null) {
+    const task = taskId ? db.tasks.find(x => x.id === taskId) : null;
+    const mH = el('div', 'mbg open');
+    const bx = el('div', 'mbx');
+    const hd = el('div', 'mhd');
+    hd.appendChild(el('h2', null, '🤝 Pedir Apoio a um Colega', 'font-size:1.05rem'));
+    const cl = el('button', null, '✕'); cl.onclick = () => mH.remove();
+    hd.appendChild(cl); bx.appendChild(hd);
+
+    const fm = el('form');
+    const g1 = el('div', 'fg');
+    g1.appendChild(el('label', null, 'De quem você precisa de ajuda?'));
+    const sTo = el('select', 'fc');
+    db.colabs.filter(c => c.id !== getMe()).forEach(c => sTo.appendChild(new Option(c.name, c.id)));
+    g1.appendChild(sTo); fm.appendChild(g1);
+
+    const g2 = el('div', 'fg');
+    g2.style.marginTop = '10px';
+    g2.appendChild(el('label', null, 'O que você precisa? (Opcional)'));
+    const iMsg = el('input', 'fc');
+    iMsg.placeholder = 'Ex: Consegue me ajudar a revisar esse ponto?';
+    g2.appendChild(iMsg); fm.appendChild(g2);
+
+    const ft = el('div', null, null, 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px');
+    const sb = el('button', 'bb', 'Enviar Pedido'); sb.type = 'submit';
+    ft.appendChild(sb); fm.appendChild(ft);
+
+    fm.onsubmit = (e) => {
+      e.preventDefault();
+      if (!db.helps) db.helps = [];
+      db.helps.unshift({
+        id: 'h' + Date.now(),
+        fromId: getMe(),
+        toId: sTo.value,
+        taskTitle: task ? task.title : '',
+        msg: iMsg.value.trim(),
+        done: false
+      });
+      sv();
+      mH.remove();
+      tst('Pedido enviado para ' + gC(sTo.value).name + '! 🤝');
+    };
+
+    bx.appendChild(fm); mH.appendChild(bx); document.body.appendChild(mH);
+  };
+
+  // 4. Adiciona o botão "🤝 Pedir Apoio" no topo e nas linhas da tabela
+  const topRight = document.querySelector('.top > div:last-child');
+  if (topRight && !document.getElementById('btnHelpTop')) {
+    const btn = el('button', 'bs', '🤝 Pedir Apoio');
+    btn.id = 'btnHelpTop';
+    btn.style.cssText = 'background:rgba(255,255,255,.12);color:#FFF;border-color:rgba(255,255,255,.25)';
+    btn.onclick = () => openHelpModal(null);
+    topRight.insertBefore(btn, topRight.lastElementChild);
+  }
+
+  rTbl = (function(orig) {
+    return function(ls) {
+      orig(ls);
+      renderHelps();
+      const rows = document.querySelectorAll('#tBdy tr');
+      const sr = [...ls].sort((a,b)=>{const x=sc.f==='assignee'?gC(a.assigneeId).name:(sc.f==='days'?df(a.endDate):a[sc.f]),y=sc.f==='assignee'?gC(b.assigneeId).name:(sc.f==='days'?df(b.endDate):b[sc.f]);return x<y?(sc.a?-1:1):(x>y?(sc.a?1:-1):0)});
+      const pageItems = sr.slice((pg - 1) * 10, (pg - 1) * 10 + 10);
+      rows.forEach((tr, i) => {
+        const task = pageItems[i];
+        const actCell = tr.lastElementChild;
+        if (task && actCell && !actCell.querySelector('.btn-help')) {
+          const hb = el('button', 'ab btn-help', '🤝');
+          hb.title = 'Pedir apoio nesta tarefa';
+          hb.onclick = () => openHelpModal(task.id);
+          actCell.appendChild(hb);
+        }
+      });
+    };
+  })(rTbl);
+
+  // Atualiza os avisos sempre que trocar o seletor "Eu:" no topo
+  const meSel = document.getElementById('meSel');
+  if (meSel) {
+    const oldChange = meSel.onchange;
+    meSel.onchange = () => { if (oldChange) oldChange(); renderHelps(); };
+  }
+
+  rDash();
+})();
+</script>
+  <script>
+(function initAnonKudos() {
+  const getMe = () => localStorage.getItem('syncops_me') || db.colabs[0].id;
+
+  // Calcula o total de Kudos recebidos por um colaborador somando todas as tarefas dele
+  const getReceivedKudos = (colabId) => {
+    return db.tasks
+      .filter(t => t.assigneeId === colabId)
+      .reduce((sum, t) => sum + (t.kudos ? t.kudos.length : 0), 0);
+  };
+
+  // 1. Atualiza o selo de Kudos recebidos no topo da tela (ao lado de "Eu:")
+  function updateHeaderKudos() {
+    const topRight = document.querySelector('.top > div:last-child');
+    if (!topRight) return;
+    let badge = document.getElementById('myKudosBadge');
+    if (!badge) {
+      badge = el('div', null, null,
+        'background:rgba(240,90,40,.22);border:1px solid var(--or);color:#FFF;' +
+        'padding:4px 11px;border-radius:20px;font-size:.78rem;font-weight:600;display:flex;align-items:center;gap:5px'
+      );
+      badge.id = 'myKudosBadge';
+      badge.title = 'Total de Kudos anônimos que você recebeu pelas suas entregas';
+      topRight.insertBefore(badge, topRight.firstChild);
+    }
+    const me = getMe();
+    const total = getReceivedKudos(me);
+    badge.innerHTML = '👏 <span>' + total + ' Kudos</span>';
+  }
+
+  // 2. Dá ou remove Kudos anônimo na atividade do colega
+  window.toggleKudos = function(taskId) {
+    const t = db.tasks.find(x => x.id === taskId);
+    if (!t) return;
+    if (!t.kudos) t.kudos = [];
+    const me = getMe();
+    const idx = t.kudos.indexOf(me);
+
+    if (idx === -1) {
+      t.kudos.push(me);
+      cel();
+      tst('Você enviou um Kudos anônimo para ' + gC(t.assigneeId).name + '! 👏');
+    } else {
+      t.kudos.splice(idx, 1);
+      tst('Kudos removido.');
+    }
+    sv();
+    updateHeaderKudos();
+    rDash();
+    if (document.getElementById('sec-colaboradores').classList.contains('act')) rCol();
+  };
+
+  // 3. Adiciona o botão "👍 N" na tabela (sem revelar quem deu)
+  rTbl = (function(orig) {
+    return function(ls) {
+      orig(ls);
+      updateHeaderKudos();
+      renderKudosFeed();
+      const rows = document.querySelectorAll('#tBdy tr');
+      const sr = [...ls].sort((a,b)=>{const x=sc.f==='assignee'?gC(a.assigneeId).name:(sc.f==='days'?df(a.endDate):a[sc.f]),y=sc.f==='assignee'?gC(b.assigneeId).name:(sc.f==='days'?df(b.endDate):b[sc.f]);return x<y?(sc.a?-1:1):(x>y?(sc.a?1:-1):0)});
+      const pageItems = sr.slice((pg - 1) * 10, (pg - 1) * 10 + 10);
+      const me = getMe();
+
+      rows.forEach((tr, i) => {
+        const task = pageItems[i];
+        const actCell = tr.lastElementChild;
+        if (task && actCell && !actCell.querySelector('.btn-kudos')) {
+          const list = task.kudos || [];
+          const liked = list.includes(me);
+
+          const kb = el('button', 'ab btn-kudos');
+          kb.style.cssText = 'width:auto;padding:0 7px;font-size:.74rem;font-weight:700;gap:3px;' +
+            (liked ? 'background:var(--or);color:#FFF;' : '');
+          kb.title = list.length ? list.length + ' Kudos anônimo(s) recebido(s)' : 'Dar Kudos anônimo por esta atividade';
+          kb.textContent = '👍 ' + (list.length || '');
+          kb.onclick = () => toggleKudos(task.id);
+          actCell.insertBefore(kb, actCell.firstChild);
+        }
+      });
+    };
+  })(rTbl);
+
+  // 4. Feed de Entregas & Kudos Anônimos no Dashboard
+  const dashSec = document.getElementById('sec-dashboard');
+  let feedCard = document.getElementById('stravaFeedCard');
+  if (dashSec && !feedCard) {
+    feedCard = el('div', 'tcd');
+    feedCard.id = 'stravaFeedCard';
+    feedCard.style.borderLeft = '5px solid var(--or)';
+    feedCard.innerHTML =
+      '<div class="ttp"><h3>🧡 Destaques & Kudos Anônimos</h3><div id="kudosTeamSummary" style="display:flex;gap:10px;flex-wrap:wrap;font-size:.75rem"></div></div>' +
+      '<div id="stravaFeedList" style="padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"></div>';
+    dashSec.insertBefore(feedCard, dashSec.querySelector('.tcd'));
+  }
+
+  function renderKudosFeed() {
+    const sumBox = document.getElementById('kudosTeamSummary');
+    if (sumBox) {
+      sumBox.innerHTML = db.colabs.map(c =>
+        '<span style="background:var(--bg);padding:2px 8px;border-radius:12px;border:1px solid var(--bd)">' +
+        '<b style="color:' + c.color + '">' + c.name + ':</b> ' + getReceivedKudos(c.id) + ' 👏</span>'
+      ).join('');
+    }
+
+    const box = document.getElementById('stravaFeedList');
+    if (!box) return;
+    const me = getMe();
+    const highlights = [...db.tasks]
+      .filter(t => t.status === 'Concluída' || (t.kudos && t.kudos.length > 0))
+      .sort((a, b) => (b.kudos ? b.kudos.length : 0) - (a.kudos ? a.kudos.length : 0))
+      .slice(0, 4);
+
+    if (!highlights.length) {
+      box.innerHTML = '<span style="font-size:.82rem;color:var(--mt)">Conclua uma tarefa ou clique em 👍 na tabela para enviar Kudos anônimos!</span>';
+      return;
+    }
+
+    box.innerHTML = '';
+    highlights.forEach(t => {
+      const col = gC(t.assigneeId);
+      const list = t.kudos || [];
+      const liked = list.includes(me);
+      const label = list.length ? list.length + ' Kudos recebido(s)' : 'Nenhum Kudos ainda';
+
+      const card = el('div', null, null, 'background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:11px;display:flex;flex-direction:column;justify-content:space-between;gap:8px');
+      card.innerHTML =
+        '<div style="display:flex;align-items:center;gap:8px">' +
+          '<span class="av" style="background:' + col.color + '">' + col.name[0] + '</span>' +
+          '<div><div style="font-size:.82rem;font-weight:600">' + col.name + '</div>' +
+          '<div style="font-size:.7rem;color:var(--mt)">' + t.category + ' • ' + t.status + '</div></div>' +
+        '</div>' +
+        '<div style="font-size:.84rem;font-weight:600">' + t.title + '</div>';
+
+      const foot = el('div', null, null, 'display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--bd);padding-top:7px;font-size:.72rem;color:var(--mt)');
+      foot.appendChild(el('span', null, '👏 ' + label));
+
+      const btn = el('button', 'bs', '👍 ' + list.length, 'padding:3px 10px;font-size:.76rem;font-weight:700;' + (liked ? 'background:var(--or);color:#FFF;border-color:var(--or)' : ''));
+      btn.onclick = () => toggleKudos(t.id);
+      foot.appendChild(btn);
+
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+
+  // Atualiza o contador no topo quando trocar de perfil em "Eu:"
+  const meSel = document.getElementById('meSel');
+  if (meSel) {
+    const oldCh = meSel.onchange;
+    meSel.onchange = () => { if (oldCh) oldCh(); updateHeaderKudos(); };
+  }
+
+  updateHeaderKudos();
+  rDash();
+})();
+</script>
 </body>
 </html>
