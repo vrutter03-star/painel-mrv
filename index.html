@@ -2059,20 +2059,20 @@ setInterval(syncFirestore, 5000);
   checkNewAlerts();
 })();
 </script>
-<script>
-(function fixMedals() {
-  const replaceUndefined = () => {
-    document.querySelectorAll('*').forEach(node => {
-      if (node.childNodes.length === 1 && node.childNodes[0].nodeType === 3) {
-        const txt = node.textContent;
-        if (txt && txt.includes('undefined #')) {
-          node.textContent = txt.replace('undefined #4', '🎖️ #4').replace('undefined #5', '🎖️ #5');
+  <script>
+(function fixMedalsSafe() {
+  rCol = (function(orig) {
+    return function() {
+      orig();
+      document.querySelectorAll('#sec-colaboradores div, #sec-colaboradores span, #sec-colaboradores h3').forEach(el => {
+        if (el.children.length === 0 && el.textContent.includes('undefined #')) {
+          el.textContent = el.textContent
+            .replace('undefined #4', '🎖️ #4')
+            .replace('undefined #5', '🎖️ #5');
         }
-      }
-    });
-  };
-  replaceUndefined();
-  new MutationObserver(replaceUndefined).observe(document.body, { childList: true, subtree: true });
+      });
+    };
+  })(rCol);
 })();
 </script>
 </body>
