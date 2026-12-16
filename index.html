@@ -185,7 +185,7 @@ notes:[
 {id:'n3',authorId:'c4',text:'Manutenção VPN hoje após 20h.',color:'#BBDEFB',pinned:false,createdAt:'12/12, 11:10'}
 ]};
 let db=JSON.parse(localStorage.getItem(K))||JSON.parse(JSON.stringify(DEF)),sc={f:'endDate',a:true},pg=1,ac=db.colabs[0].id,cd=new Date(),sd=new Date().toISOString().split('T')[0],ck=new Array(),dl=null,chs={};
-const sv=()=>{localStorage.setItem(K,JSON.stringify(db));alrt()},tdS=()=>{const n=new Date();return new Date(n-n.getTimezoneOffset()*6e4).toISOString().split('T')[0]},df=e=>Math.round((new Date(e+'T00:00:00')-new Date(tdS()+'T00:00:00'))/864e5),lt=t=>t.status!=='Concluída'&&t.status!=='Cancelada'&&df(t.endDate)<0,fB=d=>d?d.split('-').reverse().join('/'):'-',gC=id=>db.colabs.find(c=>c.id===id)||{name:'Equipe',color:'#3C3C3B'};
+let sv=()=>{localStorage.setItem(K,JSON.stringify(db));alrt()},tdS=()=>{const n=new Date();return new Date(n-n.getTimezoneOffset()*6e4).toISOString().split('T')[0]},df=e=>Math.round((new Date(e+'T00:00:00')-new Date(tdS()+'T00:00:00'))/864e5),lt=t=>t.status!=='Concluída'&&t.status!=='Cancelada'&&df(t.endDate)<0,fB=d=>d?d.split('-').reverse().join('/'):'-',gC=id=>db.colabs.find(c=>c.id===id)||{name:'Equipe',color:'#3C3C3B'};
 const el=(t,c,x,s)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(s)e.style.cssText=s;return e};
 const sBg=s=>el('span','bdg '+({'Concluída':'bok','Em andamento':'bpr','Pendente':'bpe','Cancelada':'bca'}[s]||'bpe'),s);
 const pTx=p=>p==='Alta'?'🔴 Alta':(p==='Média'?'🟡 Média':'🟢 Baixa');
@@ -623,7 +623,7 @@ rTbl = (function(orig) {
     const pageItems = sr.slice((pg - 1) * 10, (pg - 1) * 10 + 10);
     rows.forEach((tr, i) => {
       const task = pageItems[i];
-      const actCell = tr.lastElementChild;
+      let actCell = tr.lastElementChild;
       if (task && actCell && !actCell.querySelector('.btn-mail')) {
         const mb = el('button', 'ab btn-mail', '📧');
         mb.title = 'Disparar lembrete para ' + gC(task.assigneeId).name;
@@ -945,7 +945,7 @@ setInterval(syncFirestore, 5000);
       const pageItems = sr.slice((pg - 1) * 10, (pg - 1) * 10 + 10);
       rows.forEach((tr, i) => {
         const task = pageItems[i];
-        const actCell = tr.lastElementChild;
+        let actCell = tr.lastElementChild;
         if (task && actCell && !actCell.querySelector('.btn-dup')) {
           const dbn = el('button', 'ab btn-dup', '📋');
           dbn.title = 'Duplicar tarefa (+7 dias)';
@@ -1137,7 +1137,7 @@ setInterval(syncFirestore, 5000);
       const pageItems = sr.slice((pg - 1) * 10, (pg - 1) * 10 + 10);
       rows.forEach((tr, i) => {
         const task = pageItems[i];
-        const actCell = tr.lastElementChild;
+        let actCell = tr.lastElementChild;
         if (task && actCell && !actCell.querySelector('.btn-help')) {
           const hb = el('button', 'ab btn-help', '🤝');
           hb.title = 'Pedir apoio nesta tarefa';
@@ -1223,7 +1223,7 @@ setInterval(syncFirestore, 5000);
 
       rows.forEach((tr, i) => {
         const task = pageItems[i];
-        const actCell = tr.lastElementChild;
+        let actCell = tr.lastElementChild;
         if (task && actCell && !actCell.querySelector('.btn-kudos')) {
           const list = task.kudos || [];
           const liked = list.includes(me);
