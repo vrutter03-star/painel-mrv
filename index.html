@@ -2286,5 +2286,121 @@ setInterval(syncFirestore, 5000);
   setInterval(verifyAndSyncCloud, 5000);
 })();
 </script>
+  <!-- Filtro óptico SVG para refração de borda estilo Liquid Glass -->
+<svg style="position:fixed;width:0;height:0;pointer-events:none" aria-hidden="true">
+  <defs>
+    <filter id="liquid-refraction" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="3" result="noise"/>
+      <feGaussianBlur in="noise" stdDeviation="3" result="smoothNoise"/>
+      <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<style>
+  :root {
+    --lg-bg: rgba(255, 255, 255, 0.58);
+    --lg-bg-strong: rgba(255, 255, 255, 0.72);
+    --lg-border: rgba(255, 255, 255, 0.65);
+    --lg-specular: inset 0 1.5px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(0, 0, 0, 0.06);
+    --lg-shadow: 0 12px 34px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  }
+
+  body.dark {
+    --lg-bg: rgba(36, 36, 38, 0.56);
+    --lg-bg-strong: rgba(28, 28, 30, 0.72);
+    --lg-border: rgba(255, 255, 255, 0.18);
+    --lg-specular: inset 0 1px 1px rgba(255, 255, 255, 0.28), inset 0 -1px 1px rgba(0, 0, 0, 0.45);
+    --lg-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Fundo ambiente dinâmico caso nenhuma foto esteja ativa (necessário para ver o vidro refratar) */
+  body:not([style*="url"]) {
+    background-image:
+      radial-gradient(at 12% 18%, rgba(240, 90, 40, 0.16) 0px, transparent 48%),
+      radial-gradient(at 88% 12%, rgba(26, 115, 232, 0.15) 0px, transparent 50%),
+      radial-gradient(at 75% 85%, rgba(22, 163, 74, 0.12) 0px, transparent 50%) !important;
+    background-attachment: fixed !important;
+  }
+
+  /* 1. Widgets, Cartões, Tabelas e Modais em Liquid Glass */
+  .box, .ccd, .tcd, .mbx, .kcd {
+    position: relative;
+    background: var(--lg-bg) !important;
+    backdrop-filter: blur(24px) saturate(195%) contrast(106%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(195%) contrast(106%) !important;
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-shadow), var(--lg-specular) !important;
+    border-radius: 18px !important;
+    transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .22s ease !important;
+  }
+
+  /* Reflexo especular dinâmico seguindo o mouse */
+  .box::before, .ccd::before, .tcd::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      360px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(255, 255, 255, 0.34),
+      transparent 65%
+    );
+    opacity: 0;
+    transition: opacity .25s ease;
+  }
+  .box:hover::before, .ccd:hover::before, .tcd:hover::before {
+    opacity: 1;
+  }
+
+  /* 2. Barra Superior e Barra Lateral Flutuante */
+  .top {
+    background: rgba(24, 24, 26, 0.68) !important;
+    backdrop-filter: blur(28px) saturate(210%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(210%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.12) !important;
+  }
+
+  .sb, aside {
+    background: var(--lg-bg-strong) !important;
+    backdrop-filter: blur(26px) saturate(200%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(200%) !important;
+    border-right: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-specular) !important;
+  }
+
+  /* 3. Controles, Abas e Ícones com Brilho de Cristal */
+  .ni, .bs, .fc, select, input[type="text"], input[type="date"] {
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-radius: 12px !important;
+    transition: all .2s cubic-bezier(.22,1,.36,1) !important;
+  }
+
+  .ni.act {
+    box-shadow: 0 6px 18px rgba(240, 90, 40, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+  }
+
+  .bp, .bb {
+    border-radius: 12px !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14), inset 0 1.5px 1px rgba(255, 255, 255, 0.45) !important;
+  }
+  .bp:hover, .bs:hover {
+    transform: translateY(-1px);
+  }
+</style>
+
+<script>
+// Rastreia a posição do cursor para mover o reflexo especular na superfície do Liquid Glass
+document.addEventListener('pointermove', (e) => {
+  const card = e.target.closest('.box, .ccd, .tcd');
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+}, { passive: true });
+</script>
 </body>
 </html>
