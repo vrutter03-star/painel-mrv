@@ -1703,5 +1703,220 @@ setInterval(syncFirestore, 5000);
   }
 })();
 </script>
+  <script>
+(function setupAdminEmails() {
+  // 1. Garante que a Chris (id: c5) exista na lista de colaboradores sincronizada
+  const ensureChris = () => {
+    if (!db.colabs.some(c => c.id === 'c5')) {
+      db.colabs.push({ id: 'c5', name: 'Chris', role: 'Gestão / Cobrança', color: '#7C3AED' });
+      sv();
+    }
+    if (typeof MRV_EMAILS !== 'undefined') {
+      MRV_EMAILS.c5 = 'geizla.barbosa@mrv.com.br';
+    }
+  };
+  ensureChris();
+
+  // Apenas Vinicius (c1) e Chris (c5) podem disparar e-mails
+  const canSendEmail = () => {
+    const me = localStorage.getItem('syncops_me');
+    return me === 'c1' || me === 'c5';
+  };
+
+  // 2. Só abre o Outlook ao criar tarefa nova se for Vinicius ou Chris
+  const prevSendMail = window.sendAutoMail;
+  window.sendAutoMail = function(to, subject, message) {
+    if (!canSendEmail()) return;
+    if (prevSendMail) prevSendMail(to, subject, message);
+  };
+
+  // 3. Mostra os botões de e-mail (📧 na tabela e "Cobrar Atrasadas" no topo) apenas para Vinicius e Chris
+  const enforceEmailVisibility = () => {
+    const allowed = canSendEmail();
+    const btnTop = document.getElementById('btnCobrarAtrasadas');
+    if (btnTop) btnTop.style.display = allowed ? 'inline-flex' : 'none';
+
+    document.querySelectorAll('.btn-mail').forEach(btn => {
+      btn.style.display = allowed ? 'inline-flex' : 'none';
+    });
+  };
+
+  rTbl = (function(orig) {
+    return function(ls) {
+      orig(ls);
+      enforceEmailVisibility();
+    };
+  })(rTbl);
+
+  if (typeof syncFirestore === 'function') {
+    const origSync = syncFirestore;
+    syncFirestore = async function() {
+      await origSync();
+      ensureChris();
+      enforceEmailVisibility();
+    };
+  }
+
+  enforceEmailVisibility();
+  rDash();
+})();
+</script>
+  <script>
+(function initSecurityHardening() {
+  const isAdmin = () => {
+    const me = localStorage.getItem('syncops_me');
+    return me === 'c1' || me === 'c5';
+  };
+
+  // Protege apenas o botão global de "Resetar Dados" e libera o "Resetar PIN" para Vinicius e Chris
+  rSet = (function(orig) {
+    return function() {
+      orig();
+      const appearanceBox = document.querySelectorAll('#sGrd .box')[2];
+      if (!appearanceBox) return;
+
+      Array.from(appearanceBox.querySelectorAll('button')).forEach(b => {
+        if (b.textContent.includes('Resetar')) b.style.display = isAdmin() ? 'inline-flex' : 'none';
+      });
+
+      if (!isAdmin() || document.getElementById('adminPinReset')) return;
+      const box = el('div', null, null, 'margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)');
+      box.id = 'adminPinReset';
+      box.appendChild(el('div', null, '🛡️ Admin: Resetar PIN Esquecido', 'font-weight:600;font-size:.82rem;margin-bottom:6px;color:#DC2626'));
+      const row = el('div', null, null, 'display:flex;gap:6px');
+      const sel = el('select', 'fc');
+      db.colabs.forEach(c => sel.appendChild(new Option(c.name, c.id)));
+      const btn = el('button', 'bs', 'Limpar PIN', 'color:#DC2626;border-color:#DC2626;font-size:.76rem');
+      btn.onclick = () => {
+        if (!db.pins || !db.pins[sel.value]) { tst('Este usuário ainda não tem PIN.'); return; }
+        if (confirm('Limpar o PIN de ' + gC(sel.value).name + '? Ela criará um novo no próximo acesso.')) {
+          delete db.pins[sel.value];
+          sv();
+          tst('PIN de ' + gC(sel.value).name + ' resetado!');
+        }
+      };
+      row.appendChild(sel); row.appendChild(btn); box.appendChild(row);
+      appearanceBox.appendChild(box);
+    };
+  })(rSet);
+
+  rDash();
+})();
+</script>
+  <script>
+(function initWeeklyReportChris() {
+  // Calcula o início (segunda-feira) e o fim (domingo) da semana atual
+  function getWeekBounds() {
+    const now = new Date();
+    const day = now.getDay() || 7; // 1 (Seg) a 7 (Dom)
+    const mon = new Date(now);
+    mon.setDate(now.getDate() - day + 1);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    const toISO = d => d.toISOString().split('T')[0];
+    return { start: toISO(mon), end: toISO(sun), label: fB(toISO(mon)) + ' a ' + fB(toISO(sun)) };
+  }
+
+  window.openWeeklyReport = function() {
+    const wk = getWeekBounds();
+    const weekTasks = db.tasks.filter(t => t.endDate >= wk.start && t.endDate <= wk.end);
+    const doneWeek = weekTasks.filter(t => t.status === 'Concluída');
+    const openWeek = weekTasks.filter(t => t.status !== 'Concluída' && t.status !== 'Cancelada');
+    const lateAll = db.tasks.filter(lt);
+
+    const ov = el('div', 'mbg open');
+    const bx = el('div', 'mbx', null, 'max-width:650px');
+
+    const hd = el('div', 'mhd');
+    hd.innerHTML = '<div><h2 style="font-size:1.15rem">📅 Relatório Executivo da Semana</h2><span style="font-size:.78rem;color:var(--mt)">Período: ' + wk.label + '</span></div>';
+    const cl = el('button', null, '✕');
+    cl.onclick = () => ov.remove();
+    hd.appendChild(cl);
+    bx.appendChild(hd);
+
+    // 1. Cards de Resumo da Semana
+    const kpis = el('div', null, null, 'display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px');
+    kpis.innerHTML =
+      '<div style="background:var(--bg);padding:10px;border-radius:8px;border-left:4px solid #16A34A"><div style="font-size:.74rem;color:var(--mt)">Concluídas na Semana</div><b style="font-size:1.25rem">' + doneWeek.length + '</b></div>' +
+      '<div style="background:var(--bg);padding:10px;border-radius:8px;border-left:4px solid #1A73E8"><div style="font-size:.74rem;color:var(--mt)">Vencem nesta Semana</div><b style="font-size:1.25rem">' + openWeek.length + '</b></div>' +
+      '<div style="background:var(--bg);padding:10px;border-radius:8px;border-left:4px solid #DC2626"><div style="font-size:.74rem;color:var(--mt)">Total em Atraso</div><b style="font-size:1.25rem">' + lateAll.length + '</b></div>';
+    bx.appendChild(kpis);
+
+    // 2. Resumo por Colaborador
+    bx.appendChild(el('h4', null, '👥 Desempenho por Colaborador', 'font-size:.88rem;margin-bottom:8px;color:var(--or)'));
+    const teamBox = el('div', null, null, 'display:flex;flex-direction:column;gap:6px;margin-bottom:14px');
+    db.colabs.forEach(c => {
+      const cDone = doneWeek.filter(t => t.assigneeId === c.id).length;
+      const cOpen = openWeek.filter(t => t.assigneeId === c.id).length;
+      const cLate = lateAll.filter(t => t.assigneeId === c.id).length;
+      const cKudos = db.tasks.filter(t => t.assigneeId === c.id).reduce((s, t) => s + (t.kudos ? t.kudos.length : 0), 0);
+
+      const row = el('div', null, null, 'display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:8px 12px;border-radius:8px;font-size:.82rem');
+      row.innerHTML =
+        '<span><b style="color:' + c.color + '">' + c.name + '</b></span>' +
+        '<span>✅ <b>' + cDone + '</b> concl. | ⏳ <b>' + cOpen + '</b> pend. | 🔴 <b>' + cLate + '</b> atraso | 👏 <b>' + cKudos + '</b> kudos</span>';
+      teamBox.appendChild(row);
+    });
+    bx.appendChild(teamBox);
+
+    // 3. Lista de Atenção (Atrasadas + Vencendo na Semana)
+    bx.appendChild(el('h4', null, '⚠️ Pontos de Atenção (Atrasadas & Vencimentos da Semana)', 'font-size:.88rem;margin-bottom:8px;color:var(--or)'));
+    const attBox = el('div', null, null, 'max-height:150px;overflow-y:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:.8rem;margin-bottom:14px');
+    const attentionList = [...lateAll, ...openWeek.filter(t => !lateAll.some(l => l.id === t.id))];
+    if (!attentionList.length) {
+      attBox.innerHTML = '<span style="color:#16A34A;font-weight:600">🎉 Nenhuma pendência crítica ou atrasada nesta semana!</span>';
+    } else {
+      attBox.innerHTML = attentionList.map(t => {
+        const isLate = df(t.endDate) < 0;
+        return '<div style="padding:4px 0;border-bottom:1px solid var(--bd)">' +
+          '<span style="color:' + (isLate ? '#DC2626' : '#D97706') + ';font-weight:700">[' + (isLate ? 'ATRASADA' : fB(t.endDate)) + ']</span> ' +
+          '<b>' + t.title + '</b> — ' + gC(t.assigneeId).name +
+        '</div>';
+      }).join('');
+    }
+    bx.appendChild(attBox);
+
+    // 4. Botões de Copiar Texto ou Imprimir PDF
+    const ft = el('div', null, null, 'display:flex;justify-content:flex-end;gap:8px');
+    const btnCopy = el('button', 'bs', '📋 Copiar Texto p/ Teams');
+    btnCopy.onclick = () => {
+      const txt =
+        `📅 *RELATÓRIO SEMANAL SYNCOPS (${wk.label})*\n\n` +
+        `✅ Concluídas na semana: ${doneWeek.length}\n` +
+        `⏳ Vencem nesta semana: ${openWeek.length}\n` +
+        `🔴 Em atraso: ${lateAll.length}\n\n` +
+        `*Resumo por Pessoa:*\n` +
+        db.colabs.map(c => `• ${c.name}: ${doneWeek.filter(t=>t.assigneeId===c.id).length} concluída(s) | ${openWeek.filter(t=>t.assigneeId===c.id).length} na semana | ${lateAll.filter(t=>t.assigneeId===c.id).length} atrasada(s)`).join('\n');
+      navigator.clipboard.writeText(txt).then(() => tst('Relatório copiado! Cole no Teams ou Outlook.'));
+    };
+
+    const btnPrint = el('button', 'bp', '🖨️ Imprimir / Salvar PDF');
+    btnPrint.onclick = () => window.print();
+
+    ft.appendChild(btnCopy);
+    ft.appendChild(btnPrint);
+    bx.appendChild(ft);
+
+    ov.appendChild(bx);
+    document.body.appendChild(ov);
+  };
+
+  // Adiciona o botão na aba Relatórios
+  rRep = (function(orig) {
+    return function() {
+      orig();
+      const repSec = document.getElementById('sec-relatorios');
+      if (!repSec || document.getElementById('btnWeeklyRep')) return;
+      const topBar = repSec.querySelector('.shd') || repSec.firstElementChild;
+      if (!topBar) return;
+
+      const btn = el('button', 'bp', '📅 Relatório da Semana', 'font-size:.8rem;padding:6px 14px');
+      btn.id = 'btnWeeklyRep';
+      btn.onclick = openWeeklyReport;
+      topBar.appendChild(btn);
+    };
+  })(rRep);
+})();
+</script>
 </body>
 </html>
