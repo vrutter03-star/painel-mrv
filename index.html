@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SyncOps | Gestão de Equipe</title>
+<title>SyncOps</title>
 <link rel="icon" type="image/png" href="Icon-mrv.png">
 <link href="https://googleapis.com" rel="stylesheet">
 <link rel="stylesheet" href="https://cloudflare.com">
@@ -568,7 +568,7 @@ rDash();
   if (!brand) return;
   brand.innerHTML =
     '<img src="Logo-mrv.png" alt="Logo MRV" style="height:68px;width:auto;display:block;border-radius:4px">' +
-    '<span style="color:#FFF;font-weight:600;font-size:.95rem;margin-left:8px">SyncOps</span>' +
+    '<span style="color:#FFF;font-weight:600;font-size:.95rem;margin-left:8px">SYNCOPS</span>' +
     '<span style="color:#CCC;font-weight:400;font-size:.82rem">| Gestão de Equipe</span>';
 })();
 </script>
@@ -607,8 +607,8 @@ openTM = function(id = null, pr = null) {
     if (isNew && titleVal) {
       const col = gC(assVal);
       const to = MRV_EMAILS[assVal] || '';
-      const subj = '[MRV Operacional] Nova Atividade: ' + titleVal;
-      const msg = 'Olá, ' + col.name + '! Uma nova atividade foi atribuída a você no Painel MRV: ' +
+      const subj = '[SyncOps] Nova Atividade: ' + titleVal;
+      const msg = 'Olá, ' + col.name + '! Uma nova atividade foi atribuída a você no SyncOps: ' +
                   titleVal + ' | Prioridade: ' + prioVal + ' | Prazo: ' + fB(endVal);
       sendAutoMail(to, subj, msg);
     }
@@ -631,7 +631,7 @@ rTbl = (function(orig) {
           const col = gC(task.assigneeId);
           sendAutoMail(
             MRV_EMAILS[task.assigneeId],
-            '[MRV Operacional] Lembrete de Prazo: ' + task.title,
+            '[SyncOps] Lembrete de Prazo: ' + task.title,
             'Olá, ' + col.name + '! Lembrete da atividade "' + task.title + '" com prazo em ' + fB(task.endDate) + ' (Status: ' + task.status + ').'
           );
         };
@@ -664,7 +664,7 @@ function cobrarAtrasadasOutlook() {
            ' (' + dias + ' dia(s) de atraso)';
   }).join('\n');
 
-  const assunto = '[MRV Operacional] Cobrança de Atividades em Atraso (' + atrasadas.length + ')';
+  const assunto = '[SyncOps] Cobrança de Atividades em Atraso (' + atrasadas.length + ')';
   const corpo =
     'Bom dia, equipe!\n\n' +
     'Seguem as atividades que constam em atraso no Painel Operacional MRV e precisam de priorização:\n\n' +
