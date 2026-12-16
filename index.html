@@ -1971,22 +1971,49 @@ setInterval(syncFirestore, 5000);
 })();
 </script>
 <script>
-(function hideChrisRanking() {
-  if (!db.dark) {
-    document.body.classList.remove('dark');
-    document.documentElement.style.removeProperty('--cd');
-    document.documentElement.style.removeProperty('--tx');
-    document.documentElement.style.removeProperty('--bg');
-  }
+(function updateTeamAndRanking() {
+  // 1. Adiciona Millena, Rafael, Marco e Isabely na equipe e nos e-mails
+  const NOVOS = [
+    { id: 'c6', name: 'Millena', role: 'Operacional', color: '#EC4899', email: 'millena.almeida@mrv.com.br' },
+    { id: 'c7', name: 'Rafael',  role: 'Operacional', color: '#0284C7', email: 'rafael.brasil@mrv.com.br' },
+    { id: 'c8', name: 'Marco',   role: 'Operacional', color: '#059669', email: 'rodrigues.marco@mrv.com.br' },
+    { id: 'c9', name: 'Isabely', role: 'Operacional', color: '#D97706', email: 'isabely.domiciano@mrv.com.br' }
+  ];
+
+  let mudou = false;
+  NOVOS.forEach(m => {
+    if (!db.colabs.some(c => c.id === m.id)) {
+      db.colabs.push({ id: m.id, name: m.name, role: m.role, color: m.color });
+      mudou = true;
+    }
+    if (typeof MRV_EMAILS !== 'undefined') MRV_EMAILS[m.id] = m.email;
+  });
+  if (mudou) sv();
+
+  // 2. Tira a Chris (c5) do ranking e garante medalhas do #5 ao #8
+  const MEDALHAS = { 5: '🎖️ #5', 6: '🏅 #6', 7: '🏅 #7', 8: '⭐ #8' };
+
   if (typeof rCol === 'function') {
     const origRCol = rCol;
     rCol = function() {
-      origRCol();
-      document.querySelectorAll('#sec-colaboradores > div, #cGrd > div, .cgrid > div').forEach(card => {
-        if (card.textContent.includes('Chris') && card.textContent.includes('#')) {
-          card.style.display = 'none';
+      const todos = [...db.colabs];
+      db.colabs = todos.filter(c => c.id !== 'c5');
+      try {
+        origRCol();
+      } finally {
+        db.colabs = todos;
+      }
+
+      const sec = document.getElementById('sec-colaboradores');
+      if (sec) {
+        const walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.includes('undefined #')) {
+            node.nodeValue = node.nodeValue.replace(/undefined #(\d+)/g, (_, n) => MEDALHAS[n] || ('🏅 #' + n));
+          }
         }
-      });
+      }
     };
   }
 })();
